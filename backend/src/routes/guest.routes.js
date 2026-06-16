@@ -1,0 +1,10 @@
+const router = require('express').Router();
+const { getGuests, getGuest, createGuest, updateGuest, deleteGuest } = require('../controllers/guest.controller');
+const { protect } = require('../middleware/auth.middleware');
+router.use(protect);
+router.get('/',       getGuests);
+router.get('/:id',    getGuest);
+router.post('/',      createGuest);
+router.patch('/:id',  updateGuest);
+router.delete('/:id', deleteGuest);
+module.exports = router;

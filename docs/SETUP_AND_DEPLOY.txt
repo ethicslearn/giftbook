@@ -1,0 +1,362 @@
+╔══════════════════════════════════════════════════════════════════╗
+║           GiftBook — Complete Setup & Deployment Guide           ║
+║                  Supabase + Firebase + Render + Vercel           ║
+╚══════════════════════════════════════════════════════════════════╝
+
+Total time: ~30 minutes
+No MongoDB. No Razorpay. No AdSense.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ WHAT YOU NEED (all free)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  1. Supabase account  → https://supabase.com          (database)
+  2. Firebase account  → https://firebase.google.com   (auth)
+  3. Gemini API key    → https://aistudio.google.com   (AI feature)
+  4. Render account    → https://render.com            (backend host)
+  5. Vercel account    → https://vercel.com            (frontend host)
+  6. GitHub account    → https://github.com            (code repo)
+  7. Node.js 18+       → https://nodejs.org            (local dev)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 1 — SUPABASE DATABASE SETUP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Go to https://supabase.com → Sign Up → New Project
+   • Organization: create or pick existing
+   • Name: giftbook
+   • Database Password: create a strong password (save it)
+   • Region: pick closest to your users (e.g. South Asia)
+   • Click "Create new project" — wait ~2 minutes
+
+2. Run the database schema:
+   • In Supabase dashboard → click "SQL Editor" (left sidebar)
+   • Click "New query"
+   • Open the file: backend/supabase_schema.sql
+   • Copy the entire contents → Paste into the SQL editor
+   • Click the green "Run" button
+   • You should see: "Success. No rows returned"
+   • This creates all tables, indexes, and auto-sync triggers
+
+3. Get your API credentials:
+   • Go to Project Settings (⚙️ gear icon, bottom left)
+   • Click "API" tab
+   • Copy these two values:
+
+     Project URL:
+     → looks like: https://abcdefghijkl.supabase.co
+     → Save as: SUPABASE_URL
+
+     Project API Keys → "service_role" (secret):
+     → looks like: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+     → Click "Reveal" → Copy
+     → Save as: SUPABASE_SERVICE_KEY
+
+     ⚠️  Use the SERVICE_ROLE key (not the anon key)
+         Service role has full access — keep it secret, only use on backend
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 2 — FIREBASE AUTHENTICATION SETUP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Go to https://console.firebase.google.com
+   → Click "Add project" → Name: GiftBook → Continue → Create
+
+2. Enable Authentication:
+   → Build → Authentication → Get Started
+   → Sign-in method tab → Enable these two:
+     ✅ Google   → toggle ON → set your support email → Save
+     ✅ Email/Password → toggle ON → Save
+
+3. Get Frontend SDK config:
+   → Project Settings (⚙️) → General → scroll to "Your apps"
+   → Click "Add app" → Web (</>)
+   → App nickname: GiftBook Web → Register app
+   → You will see a firebaseConfig object like:
+
+     const firebaseConfig = {
+       apiKey: "AIzaSy...",
+       authDomain: "giftbook-xxxxx.firebaseapp.com",
+       projectId: "giftbook-xxxxx",
+       storageBucket: "giftbook-xxxxx.appspot.com",
+       messagingSenderId: "123456789",
+       appId: "1:123456789:web:abcdef"
+     };
+
+   → Save all 6 values — you need them for VITE_FIREBASE_* variables
+
+4. Get Admin SDK (for backend):
+   → Project Settings → Service accounts tab
+   → Click "Generate new private key" → Download JSON file
+   → Open the JSON file → find these 3 values:
+     "project_id"    → FIREBASE_PROJECT_ID
+     "client_email"  → FIREBASE_CLIENT_EMAIL
+     "private_key"   → FIREBASE_PRIVATE_KEY
+
+   ⚠️  PRIVATE KEY FORMAT — very important:
+   When copying private key to .env file locally:
+     FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nMIIEv...\n-----END PRIVATE KEY-----\n"
+   
+   When entering in Render dashboard (paste as-is, no outer quotes):
+     -----BEGIN PRIVATE KEY-----
+     MIIEv...
+     -----END PRIVATE KEY-----
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 3 — GEMINI AI KEY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Go to https://aistudio.google.com/app/apikey
+2. Sign in with Google → "Create API Key" → Copy
+   → Save as: GEMINI_API_KEY=AIzaSy...
+
+   (Free tier: 60 requests/minute — more than enough to start)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 4 — LOCAL DEVELOPMENT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+--- 4A. Backend ---
+
+  cd backend
+  npm install
+
+  cp .env.example .env
+  # Open .env and fill in:
+
+  PORT=5000
+  NODE_ENV=development
+  SUPABASE_URL=https://your-project.supabase.co
+  SUPABASE_SERVICE_KEY=eyJhbGci...
+  JWT_SECRET=<run: node -e "console.log(require('crypto').randomBytes(64).toString('hex'))">
+  JWT_EXPIRES_IN=7d
+  FIREBASE_PROJECT_ID=giftbook-xxxxx
+  FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+  FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxx@giftbook-xxxxx.iam.gserviceaccount.com
+  GEMINI_API_KEY=AIzaSy...
+  FRONTEND_URL=http://localhost:5173
+
+  npm run dev
+
+  ✅ Test: open http://localhost:5000/health
+     Should return: {"status":"OK","db":"Supabase connected",...}
+
+--- 4B. Frontend ---
+
+  cd frontend
+  npm install
+
+  cp .env.example .env.local
+  # Fill in:
+
+  VITE_API_URL=http://localhost:5000/api
+  VITE_FIREBASE_API_KEY=AIzaSy...
+  VITE_FIREBASE_AUTH_DOMAIN=giftbook-xxxxx.firebaseapp.com
+  VITE_FIREBASE_PROJECT_ID=giftbook-xxxxx
+  VITE_FIREBASE_STORAGE_BUCKET=giftbook-xxxxx.appspot.com
+  VITE_FIREBASE_MESSAGING_SENDER_ID=123456789
+  VITE_FIREBASE_APP_ID=1:123456789:web:abcdef
+
+  npm run dev
+
+  ✅ Open http://localhost:5173 → GiftBook loads!
+     Try signing in with Google.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 5 — PUSH TO GITHUB
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  cd giftbook-final   # root folder of this project
+
+  git init
+  git add .
+  git commit -m "Initial GiftBook commit"
+
+  # Go to https://github.com → New repository
+  # Name: giftbook → Create (no README, no .gitignore)
+  # Copy the repo URL, then:
+
+  git remote add origin https://github.com/YOUR_USERNAME/giftbook.git
+  git branch -M main
+  git push -u origin main
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 6 — DEPLOY BACKEND ON RENDER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Go to https://render.com → Sign Up → New → Web Service
+
+2. Connect GitHub → Select your "giftbook" repo
+
+3. Configure:
+   Name:            giftbook-api
+   Root Directory:  backend          ← IMPORTANT
+   Runtime:         Node
+   Build Command:   npm install
+   Start Command:   node src/server.js
+   Plan:            Free
+
+4. Add Environment Variables (click "Add Environment Variable" for each):
+
+   NODE_ENV                = production
+   PORT                    = 5000
+   SUPABASE_URL            = https://your-project.supabase.co
+   SUPABASE_SERVICE_KEY    = eyJhbGci... (your service_role key)
+   JWT_SECRET              = (same 64-char hex string from local .env)
+   JWT_EXPIRES_IN          = 7d
+   FIREBASE_PROJECT_ID     = giftbook-xxxxx
+   FIREBASE_CLIENT_EMAIL   = firebase-adminsdk-xxx@giftbook-xxxxx.iam.gserviceaccount.com
+   FIREBASE_PRIVATE_KEY    = (paste the full key — in Render UI, NO outer quotes needed)
+   GEMINI_API_KEY          = AIzaSy...
+   FRONTEND_URL            = https://YOUR-APP.vercel.app  ← update after Step 7
+
+5. Click "Create Web Service" → wait 3-5 min for first deploy
+
+6. Test your live API:
+   https://YOUR-APP.onrender.com/health
+   → should show: {"status":"OK","db":"Supabase connected"}
+
+   Copy your Render URL: https://YOUR-APP.onrender.com
+   You need it in Step 7.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 7 — DEPLOY FRONTEND ON VERCEL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Go to https://vercel.com → Sign Up with GitHub
+
+2. Click "Add New Project" → Import your "giftbook" repo
+
+3. Configure:
+   Framework Preset:  Vite
+   Root Directory:    frontend        ← IMPORTANT
+   Build Command:     npm run build   (auto-detected)
+   Output Directory:  dist            (auto-detected)
+
+4. Add Environment Variables:
+
+   VITE_API_URL                      = https://YOUR-RENDER-APP.onrender.com/api
+   VITE_FIREBASE_API_KEY             = AIzaSy...
+   VITE_FIREBASE_AUTH_DOMAIN         = giftbook-xxxxx.firebaseapp.com
+   VITE_FIREBASE_PROJECT_ID          = giftbook-xxxxx
+   VITE_FIREBASE_STORAGE_BUCKET      = giftbook-xxxxx.appspot.com
+   VITE_FIREBASE_MESSAGING_SENDER_ID = 123456789
+   VITE_FIREBASE_APP_ID              = 1:123456789:web:abcdef
+
+5. Click "Deploy" → wait ~2 minutes
+
+6. Your app is LIVE at: https://YOUR-APP.vercel.app 🎉
+
+7. Go back to Render → Environment Variables
+   → Update FRONTEND_URL = https://YOUR-APP.vercel.app
+   → Click "Save Changes" → Render auto-redeploys
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 8 — ADD FIREBASE AUTHORIZED DOMAIN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Firebase blocks Google Sign-In from unknown domains.
+
+1. Firebase Console → Authentication → Settings → Authorized domains
+2. Click "Add domain"
+3. Enter your Vercel domain: YOUR-APP.vercel.app
+4. Save
+
+✅ Google Sign-In now works on your live app!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ TROUBLESHOOTING — COMMON ERRORS & EXACT FIXES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ERROR: {"status":"DB_ERROR","db":"..."}  at /health
+FIX:   Your SUPABASE_URL or SUPABASE_SERVICE_KEY is wrong.
+       Double-check in Supabase → Settings → API.
+       Make sure you used the service_role key, not the anon key.
+
+ERROR: "Firebase: Error (auth/unauthorized-domain)"
+FIX:   Add your Vercel domain in Firebase Console
+       → Authentication → Settings → Authorized domains
+
+ERROR: "Firebase Admin: Error decoding private key"
+FIX:   In Render env vars, paste the private key WITHOUT outer quotes.
+       Make sure the key starts with: -----BEGIN PRIVATE KEY-----
+       If it shows \n literally, go to Render → edit that variable
+       → paste the key raw (it should have actual line breaks).
+
+ERROR: "Invalid token" on every API call
+FIX:   JWT_SECRET on Render doesn't match your local one.
+       Copy the exact same 64-char string to Render.
+
+ERROR: CORS error in browser console
+FIX:   FRONTEND_URL on Render must exactly match your Vercel URL.
+       No trailing slash. Must be https://
+       After updating, wait for Render to redeploy.
+
+ERROR: Render shows "npm run dev" in logs (wrong command)
+FIX:   In Render → Settings → Start Command
+       Change to: node src/server.js
+       Save → Manual Deploy
+
+ERROR: "relation does not exist" from Supabase
+FIX:   The SQL schema was not run yet, or ran with errors.
+       Go to Supabase → SQL Editor → run supabase_schema.sql again.
+       Check for any red error messages and re-run.
+
+ERROR: Build fails on Vercel "vite not found"
+FIX:   Make sure Root Directory is set to "frontend" in Vercel settings.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ KEEP RENDER BACKEND AWAKE (Free tier sleeps after 15 min)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Free Render services spin down when idle. Fix for free:
+
+1. Go to https://cron-job.org → Sign up free
+2. Create a new cron job:
+   URL: https://YOUR-APP.onrender.com/health
+   Schedule: Every 14 minutes
+3. Save → your backend stays awake 24/7
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ FOLDER STRUCTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+giftbook-final/
+│
+├── backend/
+│   ├── src/
+│   │   ├── server.js                 ← Entry point (Express + Supabase)
+│   │   ├── controllers/
+│   │   │   ├── auth.controller.js
+│   │   │   ├── event.controller.js
+│   │   │   ├── gift.controller.js
+│   │   │   ├── guest.controller.js
+│   │   │   ├── subscription.controller.js
+│   │   │   ├── analytics.controller.js
+│   │   │   ├── family.controller.js
+│   │   │   ├── ai.controller.js
+│   │   │   └── admin.controller.js
+│   │   ├── routes/                   ← One file per resource
+│   │   ├── middleware/
+│   │   │   └── auth.middleware.js    ← Firebase + JWT + Premium guards
+│   │   └── utils/
+│   │       ├── supabase.js           ← Supabase client
+│   │       └── logger.js
+│   ├── supabase_schema.sql           ← Run this in Supabase SQL Editor
+│   ├── .env.example                  ← Copy to .env for local dev
+│   └── package.json
+│
+├── frontend/
+│   ├── src/
+│   │   ├── App.jsx                   ← Full React app (all pages)
+│   │   ├── main.jsx
+│   │   ├── config/firebase.js        ← Firebase Auth
+│   │   ├── services/api.js           ← All Axios API calls
+│   │   └── utils/razorpay.js         ← Placeholder (payments coming soon)
+│   ├── index.html
+│   ├── vite.config.js
+│   ├── vercel.json                   ← SPA routing fix for Vercel
+│   └── .env.example                  ← Copy to .env.local for local dev
+│
+└── docs/
+    ├── SETUP_AND_DEPLOY.txt          ← This file
+    └── API.md                        ← All API endpoints

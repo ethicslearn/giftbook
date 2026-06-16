@@ -1,0 +1,10 @@
+const router = require('express').Router();
+const { getEvents, getEvent, createEvent, updateEvent, deleteEvent } = require('../controllers/event.controller');
+const { protect, checkEventLimit } = require('../middleware/auth.middleware');
+router.use(protect);
+router.get('/',       getEvents);
+router.get('/:id',    getEvent);
+router.post('/',      checkEventLimit, createEvent);
+router.patch('/:id',  updateEvent);
+router.delete('/:id', deleteEvent);
+module.exports = router;
